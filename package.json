@@ -1,0 +1,26 @@
+{
+  "name": "quest-board",
+  "version": "1.0.0",
+  "description": "Quest Board - 마감 알림 앱",
+  "main": "widget.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node main.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@slack/bolt": "^4.6.0",
+    "better-sqlite3": "^12.8.0",
+    "express": "^5.2.1",
+    "node-cron": "^4.2.1",
+    "node-notifier": "^10.0.1",
+    "open": "^11.0.0"
+  },
+  "devDependencies": {
+    "electron": "^30.5.1",
+    "electron-rebuild": "^3.2.9"
+  }
+}

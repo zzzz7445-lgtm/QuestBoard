@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>루틴 관리 — Quest Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: 'EndingCredit'; src: url('/fonts/엔딩크레딧.ttf'); }
+@font-face { font-family: 'Cinema'; src: url('/fonts/시네마.ttf'); }
+@font-face { font-family: 'Ongleaf'; src: url('/fonts/온글잎.ttf'); }
+</style>
+<style id="fontOverride"></style>
+<style id="zoomOverride"></style>
+<script>fetch('/api/font').then(r=>r.json()).then(f=>{if(f.font)document.getElementById('fontOverride').textContent='*{font-family:'+f.font+',sans-serif!important}'}).catch(()=>{})</script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root { --bg:#e8f4f2; --surface:#fff; --border:#d4e6e1; --text:#2d3436; --text2:#636e72; --text3:#b2bec3; --accent:#6cc4a1; --font:'Jua',sans-serif; }
+body { font-family:var(--font); background:var(--bg); color:var(--text); padding:20px 16px; }
+h1 { font-size:22px; color:#4a9e7e; margin-bottom:16px; }
+
+.add-form {
+  background:var(--surface); border:1.5px dashed var(--border);
+  border-radius:14px; padding:14px; margin-bottom:16px;
+}
+.add-form input, .add-form select {
+  border:1px solid var(--border); border-radius:8px; padding:6px 10px;
+  font-family:var(--font); font-size:13px; outline:none;
+}
+.add-form input:focus, .add-form select:focus { border-color:var(--accent); }
+.add-form input[type="text"] { width:100%; margin-bottom:8px; }
+.form-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+
+.days-toggle { display:flex; gap:4px; }
+.day-btn {
+  width:30px; height:30px; border-radius:50%; border:1.5px solid var(--border);
+  background:var(--surface); cursor:pointer; font-family:var(--font);
+  font-size:12px; font-weight:700; transition:all .12s;
+  display:flex; align-items:center; justify-content:center;
+}
+.day-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.day-btn.sun { color:#e05555; }
+.day-btn.sat { color:#7ab0d4; }
+
+.month-days { display:flex; flex-wrap:wrap; gap:3px; }
+.md-btn {
+  width:26px; height:26px; border-radius:6px; border:1px solid var(--border);
+  background:var(--surface); cursor:pointer; font-family:var(--font);
+  font-size:11px; font-weight:700; transition:all .12s;
+  display:flex; align-items:center; justify-content:center;
+}
+.md-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+.btn { padding:6px 16px; border-radius:10px; border:none; font-family:var(--font); font-size:13px; font-weight:700; cursor:pointer; }
+.btn-primary { background:var(--accent); color:#fff; }
+.btn-del { background:#fce4ec; color:#e05555; }
+
+.routine-list { display:flex; flex-direction:column; gap:8px; }
+.routine-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px;
+}
+.routine-info { flex:1; }
+.routine-title { font-size:14px; font-weight:700; }
+.routine-desc { font-size:11px; color:var(--text2); margin-top:2px; }
+
+.close-btn {
+  position:fixed; top:12px; right:16px;
+  width:32px; height:32px; border-radius:8px; border:2px solid var(--border);
+  background:var(--surface); cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+</style>
+</head>
+<body>
+<button class="close-btn" onclick="tryClose()" title="닫기">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#636e72" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="10" y1="3" x2="10" y2="21"/><polyline points="15 9 12 12 15 15"/></svg>
+</button>
+<script>function tryClose(){if(window.chrome&&window.chrome.webview)window.chrome.webview.postMessage('close');else window.close();}</script>
+
+<h1>🔄 루틴 일정</h1>
+
+<div class="add-form">
+  <input type="text" id="rTitle" placeholder="루틴 제목 (예: 주간업무보고 작성)">
+  <div class="form-row">
+    <select id="rType" onchange="updateRepeatUI()">
+      <option value="daily">매일</option>
+      <option value="weekday">평일(월~금)</option>
+      <option value="weekly" selected>매주 특정 요일</option>
+      <option value="monthly">매월 특정 일</option>
+    </select>
+    <select id="rPriority">
+      <option value="normal">보통</option>
+      <option value="high">높음</option>
+      <option value="urgent">긴급</option>
+    </select>
+  </div>
+  <div id="weeklyUI" class="days-toggle">
+    <button class="day-btn sun" data-d="0" onclick="toggleDay(this)">일</button>
+    <button class="day-btn" data-d="1" onclick="toggleDay(this)">월</button>
+    <button class="day-btn" data-d="2" onclick="toggleDay(this)">화</button>
+    <button class="day-btn" data-d="3" onclick="toggleDay(this)">수</button>
+    <button class="day-btn" data-d="4" onclick="toggleDay(this)">목</button>
+    <button class="day-btn" data-d="5" onclick="toggleDay(this)">금</button>
+    <button class="day-btn sat" data-d="6" onclick="toggleDay(this)">토</button>
+  </div>
+  <div id="monthlyUI" class="month-days" style="display:none"></div>
+  <div style="margin-top:10px">
+    <button class="btn btn-primary" onclick="addRoutine()">루틴 추가</button>
+  </div>
+</div>
+
+<div class="routine-list" id="routineList"></div>
+
+<script>
+const DAYS = ['일','월','화','수','목','금','토'];
+
+// 월간 UI 생성
+const mUI = document.getElementById('monthlyUI');
+for (let i = 1; i <= 31; i++) {
+  const b = document.createElement('button');
+  b.className = 'md-btn';
+  b.dataset.d = i;
+  b.textContent = i;
+  b.onclick = () => b.classList.toggle('active');
+  mUI.appendChild(b);
+}
+
+function toggleDay(el) { el.classList.toggle('active'); }
+
+function updateRepeatUI() {
+  const t = document.getElementById('rType').value;
+  document.getElementById('weeklyUI').style.display = t === 'weekly' ? 'flex' : 'none';
+  document.getElementById('monthlyUI').style.display = t === 'monthly' ? 'flex' : 'none';
+}
+
+function getRepeatValue() {
+  const t = document.getElementById('rType').value;
+  if (t === 'weekly') return [...document.querySelectorAll('#weeklyUI .active')].map(e => +e.dataset.d);
+  if (t === 'monthly') return [...document.querySelectorAll('#monthlyUI .active')].map(e => +e.dataset.d);
+  return [];
+}
+
+async function addRoutine() {
+  const title = document.getElementById('rTitle').value.trim();
+  if (!title) return;
+  await fetch('/api/routines', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      title, repeat_type: document.getElementById('rType').value,
+      repeat_value: getRepeatValue(),
+      priority: document.getElementById('rPriority').value,
+    })
+  });
+  document.getElementById('rTitle').value = '';
+  document.querySelectorAll('.day-btn.active, .md-btn.active').forEach(e => e.classList.remove('active'));
+  loadRoutines();
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('refresh');
+}
+
+async function deleteRoutine(id) {
+  await fetch('/api/routines/' + id, { method:'DELETE' });
+  loadRoutines();
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('refresh');
+}
+
+function describeRoutine(r) {
+  const vals = JSON.parse(r.repeat_value || '[]');
+  if (r.repeat_type === 'daily') return '매일';
+  if (r.repeat_type === 'weekday') return '평일 (월~금)';
+  if (r.repeat_type === 'weekly') return '매주 ' + vals.map(d => DAYS[d]).join(', ');
+  if (r.repeat_type === 'monthly') return '매월 ' + vals.join(', ') + '일';
+  return r.repeat_type;
+}
+
+async function loadRoutines() {
+  const list = await (await fetch('/api/routines')).json();
+  document.getElementById('routineList').innerHTML = list.map(r => `
+    <div class="routine-card">
+      <div class="routine-info">
+        <div class="routine-title">${r.title}</div>
+        <div class="routine-desc">${describeRoutine(r)}</div>
+      </div>
+      <button class="btn btn-del" onclick="deleteRoutine(${r.id})">삭제</button>
+    </div>
+  `).join('') || '<div style="text-align:center;color:#b2bec3;padding:20px">등록된 루틴이 없습니다</div>';
+}
+
+loadRoutines();
+</script>
+</body>
+</html>

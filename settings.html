@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings — Quest Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: 'EndingCredit'; src: url('/fonts/엔딩크레딧.ttf'); }
+@font-face { font-family: 'Cinema'; src: url('/fonts/시네마.ttf'); }
+@font-face { font-family: 'Ongleaf'; src: url('/fonts/온글잎.ttf'); }
+</style>
+<style id="fontOverride"></style>
+<style id="zoomOverride"></style>
+<script>fetch('/api/font').then(r=>r.json()).then(f=>{if(f.font)document.getElementById('fontOverride').textContent='*:not(svg):not(path){font-family:\"'+f.font+'\",sans-serif!important}'}).catch(()=>{})</script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #faf8f5;
+  --surface: #fff;
+  --surface2: #f5f0eb;
+  --border: #e8e0d8;
+  --text: #3a3530;
+  --text2: #8a8078;
+  --text3: #b8b0a8;
+  --accent: #6c63ff;
+  --green: #06d6a0;
+  --red: #ef476f;
+  --font-hand: 'Jua', sans-serif;
+  --font-ui: 'Jua', sans-serif;
+  --radius: 16px;
+}
+body { font-family: var(--font-ui); background: var(--bg); color: var(--text); min-height: 100vh; }
+.app { max-width: 520px; margin: 0 auto; padding: 24px 16px 60px; }
+.header { margin-bottom: 28px; }
+.header h1 { font-family: var(--font-hand); font-size: 26px; font-weight: 700; }
+.section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.section-title {
+  font-family: var(--font-hand);
+  font-size: 20px; font-weight: 700;
+  margin-bottom: 14px;
+}
+.field { margin-bottom: 14px; }
+.field-label { display: block; font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 4px; }
+.field-input {
+  width: 100%; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  font-size: 13px; font-family: var(--font-ui);
+  background: var(--surface2); color: var(--text); outline: none;
+}
+.field-input:focus { border-color: var(--accent); }
+.field-hint { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.field-hint a { color: var(--accent); text-decoration: none; }
+.actions { display: flex; gap: 8px; margin-top: 18px; }
+.btn {
+  padding: 9px 20px; border-radius: 10px;
+  font-size: 13px; font-weight: 600; font-family: var(--font-ui);
+  cursor: pointer; border: none; transition: all .15s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { opacity: .85; }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--surface2); }
+.btn:disabled { opacity: .5; cursor: default; }
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  padding: 10px 24px; border-radius: 12px;
+  font-size: 13px; font-weight: 600; color: #fff;
+  opacity: 0; transition: all .3s; z-index: 100;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.toast.success { background: var(--green); }
+.toast.error { background: var(--red); }
+
+/* Provider cards */
+.provider-cards { display: flex; gap: 8px; }
+.provider-card {
+  flex: 1; padding: 12px 8px;
+  border: 2px solid var(--border); border-radius: 12px;
+  text-align: center; cursor: pointer; transition: all .15s;
+  background: var(--surface);
+}
+.provider-card:hover { background: var(--surface2); }
+.provider-card.active { border-color: var(--accent); background: #f0eeff; }
+.provider-card input[type="radio"] { display: none; }
+.provider-icon { font-size: 24px; margin-bottom: 4px; }
+.provider-name { font-size: 13px; font-weight: 700; }
+.provider-desc { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+.font-cards { display:flex; gap:6px; flex-wrap:wrap; }
+.font-card {
+  flex:1; min-width:80px; padding:10px 8px;
+  border:2px solid var(--border); border-radius:12px;
+  text-align:center; cursor:pointer; transition:all .15s;
+  background:var(--surface);
+}
+.font-card:hover { background:var(--surface2); }
+.font-card.active { border-color:var(--accent); background:#f0eeff; }
+.font-card span { font-size:13px; font-weight:700; }
+.preview-btn {
+  margin-top:6px; padding:2px 10px; border-radius:8px;
+  border:1px solid var(--border); background:var(--surface2);
+  font-family:var(--font-ui); font-size:10px; cursor:pointer;
+  color:var(--text2);
+}
+.preview-btn:hover { background:var(--border); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>설정</h1>
+    <button onclick="tryClose()" style="position:absolute;top:12px;right:16px;width:32px;height:32px;border-radius:8px;border:2px solid #d4e6e1;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;" title="접기">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#636e72" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="10" y1="3" x2="10" y2="21"/><polyline points="15 9 12 12 15 15"/></svg>
+    </button>
+    <script>function tryClose(){if(window.chrome&&window.chrome.webview)window.chrome.webview.postMessage('close');else window.close();}</script>
+  </div>
+
+  <!-- AI Section -->
+  <div class="section">
+    <div class="section-title">AI 요약 엔진</div>
+
+    <div class="field">
+      <label class="field-label">파싱 방식</label>
+      <div class="provider-cards">
+        <label class="provider-card" id="cardNone">
+          <input type="radio" name="provider" value="none" onchange="selectProvider('none')">
+          <div class="provider-icon">⚡</div>
+          <div class="provider-name">정규식</div>
+          <div class="provider-desc">빠름, API 키 불필요</div>
+        </label>
+        <label class="provider-card" id="cardGpt">
+          <input type="radio" name="provider" value="gpt" onchange="selectProvider('gpt')">
+          <div class="provider-icon">🟢</div>
+          <div class="provider-name">GPT</div>
+          <div class="provider-desc">OpenAI (무료 티어)</div>
+        </label>
+        <label class="provider-card" id="cardGemini">
+          <input type="radio" name="provider" value="gemini" onchange="selectProvider('gemini')">
+          <div class="provider-icon">🔵</div>
+          <div class="provider-name">Gemini</div>
+          <div class="provider-desc">Google AI (무료)</div>
+        </label>
+      </div>
+    </div>
+
+    <div class="field" id="gptField" style="display:none">
+      <label class="field-label">OpenAI API Key <span id="gptSaved" style="font-size:11px"></span></label>
+      <input class="field-input" id="cfgGptKey" type="password" placeholder="sk-..." autocomplete="off">
+      <div class="field-hint"><a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> 에서 발급</div>
+    </div>
+
+    <div class="field" id="geminiField" style="display:none">
+      <label class="field-label">Google AI API Key <span id="geminiSaved" style="font-size:11px"></span></label>
+      <input class="field-input" id="cfgGeminiKey" type="password" placeholder="AIza..." autocomplete="off">
+      <div class="field-hint"><a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a> 에서 무료 발급</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" onclick="saveAI()">저장</button>
+    </div>
+  </div>
+
+  <!-- Font Section -->
+  <div class="section">
+    <div class="section-title">글꼴</div>
+    <div class="font-cards" id="fontCards">
+      <label class="font-card" data-font="Jua" onclick="pickFont('Jua',this)">
+        <span style="font-family:'Jua'">배민 주아</span>
+      </label>
+      <label class="font-card" data-font="Nanum Pen Script" onclick="pickFont('Nanum Pen Script',this)">
+        <span style="font-family:'Nanum Pen Script';font-size:16px">나눔손글씨</span>
+      </label>
+      <label class="font-card" data-font="Gaegu" onclick="pickFont('Gaegu',this)">
+        <span style="font-family:'Gaegu'">가을체</span>
+      </label>
+      <label class="font-card" data-font="Nanum Gothic" onclick="pickFont('Nanum Gothic',this)">
+        <span style="font-family:'Nanum Gothic'">나눔바른고딕</span>
+      </label>
+      <label class="font-card" data-font="Gothic A1" onclick="pickFont('Gothic A1',this)">
+        <span style="font-family:'Gothic A1'">고딕 A1</span>
+      </label>
+      <label class="font-card" data-font="Noto Sans KR" onclick="pickFont('Noto Sans KR',this)">
+        <span style="font-family:'Noto Sans KR'">Noto Sans</span>
+      </label>
+      <label class="font-card" data-font="EndingCredit" onclick="pickFont('EndingCredit',this)">
+        <span style="font-family:'EndingCredit'">엔딩크레딧</span>
+      </label>
+      <label class="font-card" data-font="Cinema" onclick="pickFont('Cinema',this)">
+        <span style="font-family:'Cinema'">시네마</span>
+      </label>
+      <label class="font-card" data-font="Ongleaf" onclick="pickFont('Ongleaf',this)">
+        <span style="font-family:'Ongleaf'">온글잎</span>
+      </label>
+    </div>
+    <div class="field-hint" style="margin-top:8px">↻ 버튼으로 적용됩니다</div>
+  </div>
+
+  <!-- Hotkey Section -->
+  <div class="section">
+    <div class="section-title">빠른 등록 단축키</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div id="hotkeyBox" contenteditable="true" tabindex="0" style="flex:1;text-align:center;font-weight:700;font-size:14px;padding:10px;border:2px solid var(--border);border-radius:10px;background:var(--surface2);cursor:pointer;font-family:var(--font-ui);color:var(--text);outline:none;transition:all .15s;caret-color:transparent">Ctrl + Shift + Q</div>
+      <button class="btn btn-primary" onclick="saveHotkey()" style="padding:8px 14px">저장</button>
+    </div>
+    <div class="field-hint" style="margin-top:6px">↑ 클릭 후 원하는 키 조합을 누르세요 · 저장 후 좌측 ↻ 버튼으로 적용</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const API = '/api';
+  let currentProvider = 'none';
+
+  async function loadAI() {
+    try {
+      const r = await (await fetch(`${API}/ai/status`)).json();
+      currentProvider = r.provider || 'none';
+      selectProvider(currentProvider);
+      const radio = document.querySelector(`input[name="provider"][value="${currentProvider}"]`);
+      if (radio) radio.checked = true;
+      document.getElementById('gptSaved').textContent = r.hasGpt ? '⭐ 저장됨' : '';
+      document.getElementById('gptSaved').style.color = '#6cc4a1';
+      document.getElementById('geminiSaved').textContent = r.hasGemini ? '⭐ 저장됨' : '';
+      document.getElementById('geminiSaved').style.color = '#6cc4a1';
+      if (r.hasGpt) document.getElementById('cfgGptKey').placeholder = '••••••••••••••••••••';
+      if (r.hasGemini) document.getElementById('cfgGeminiKey').placeholder = '••••••••••••••••••••';
+    } catch (_) {}
+  }
+
+  window.selectProvider = (p) => {
+    currentProvider = p;
+    document.querySelectorAll('.provider-card').forEach(c => c.classList.remove('active'));
+    const card = document.getElementById('card' + p.charAt(0).toUpperCase() + p.slice(1));
+    if (card) card.classList.add('active');
+
+    document.getElementById('gptField').style.display = p === 'gpt' ? '' : 'none';
+    document.getElementById('geminiField').style.display = p === 'gemini' ? '' : 'none';
+  };
+
+  window.saveAI = async () => {
+    try {
+      const r = await (await fetch(`${API}/ai/config`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: currentProvider,
+          gptKey: document.getElementById('cfgGptKey').value.trim() || undefined,
+          geminiKey: document.getElementById('cfgGeminiKey').value.trim() || undefined,
+        }),
+      })).json();
+      showToast('AI 설정 저장됨 (' + (r.provider === 'none' ? '정규식' : r.provider) + ')', 'success');
+    } catch (e) {
+      showToast('저장 실패: ' + e.message, 'error');
+    }
+  };
+
+  window.testAI = async () => {
+    const el = document.getElementById('testResult');
+    el.style.display = 'block';
+    el.innerHTML = '<span style="color:var(--text3)">테스트 중...</span>';
+    try {
+      const r = await (await fetch(`${API}/ai/test`, { method: 'POST' })).json();
+      if (r.ok) {
+        el.innerHTML = `<span style="color:var(--green)">성공!</span> 제목: ${r.result.title} / 날짜: ${r.result.suggested_date}`;
+      } else {
+        el.innerHTML = `<span style="color:var(--red)">실패:</span> ${r.error}`;
+      }
+    } catch (e) {
+      el.innerHTML = `<span style="color:var(--red)">오류:</span> ${e.message}`;
+    }
+  };
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + type;
+    requestAnimationFrame(() => t.classList.add('show'));
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ── Hotkey ──
+  let hkMod = 'Ctrl+Shift', hkKey = 'Q';
+  let recording = false;
+
+  async function loadHotkey() {
+    try {
+      const r = await (await fetch(`${API}/hotkey`)).json();
+      hkMod = r.mod || 'Ctrl+Shift';
+      hkKey = r.key || 'Q';
+      updateHkDisplay();
+    } catch (_) {}
+  }
+
+  function updateHkDisplay() {
+    document.getElementById('hotkeyBox').textContent = hkMod ? hkMod + ' + ' + hkKey : hkKey;
+    document.getElementById('hotkeyBox').style.borderColor = 'var(--border)';
+    document.getElementById('hotkeyBox').style.color = 'var(--text)';
+  }
+
+  const hkBox = document.getElementById('hotkeyBox');
+
+  hkBox.addEventListener('focus', () => {
+    recording = true;
+    hkBox.textContent = '키 조합을 누르세요...';
+    hkBox.style.borderColor = '#6cc4a1';
+    hkBox.style.color = '#6cc4a1';
+  });
+
+  hkBox.addEventListener('blur', () => {
+    recording = false;
+    updateHkDisplay();
+  });
+
+  hkBox.addEventListener('keydown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hkBox.textContent = '';
+    const mods = [];
+    if (e.ctrlKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+
+    // F1~F12, 일반 키 모두 지원
+    let key = '';
+    if (e.key.startsWith('F') && e.key.length >= 2 && !isNaN(e.key.substring(1))) {
+      key = e.key; // F1~F12
+    } else if (e.key.length === 1) {
+      key = e.key.toUpperCase();
+    }
+
+    if (key) {
+      hkMod = mods.length > 0 ? mods.join('+') : '';
+      hkKey = key;
+      recording = false;
+      updateHkDisplay();
+      hkBox.blur();
+    } else {
+      hkBox.textContent = (mods.length ? mods.join(' + ') + ' + ...' : '키 조합을 누르세요...');
+    }
+    return false;
+  });
+
+  hkBox.addEventListener('keypress', (e) => { e.preventDefault(); return false; });
+  hkBox.addEventListener('input', (e) => { e.preventDefault(); updateHkDisplay(); });
+
+  window.saveHotkey = async () => {
+    try {
+      const r = await (await fetch(`${API}/hotkey`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mod: hkMod, key: hkKey }),
+      })).json();
+      showToast(r.mod + ' + ' + r.key + ' 저장됨 · ↻ 버튼으로 적용', 'success');
+    } catch (e) {
+      showToast('저장 실패', 'error');
+    }
+  };
+
+  // ── Font ──
+  async function loadFont() {
+    try {
+      const r = await (await fetch(`${API}/font`)).json();
+      const current = r.font || 'Jua';
+      document.querySelectorAll('.font-card').forEach(c => {
+        c.classList.toggle('active', c.dataset.font === current);
+      });
+    } catch (_) {}
+  }
+
+  window.pickFont = async (font, el) => {
+    document.querySelectorAll('.font-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    try {
+      await fetch(`${API}/font`, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ font })
+      });
+      // 사이드뷰 자체도 즉시 적용
+      document.getElementById('fontOverride').textContent = '*:not(svg):not(path){font-family:\"'+font+'\",sans-serif!important}';
+      showToast(font + ' 적용됨 · ↻ 버튼으로 메인 반영', 'success');
+    } catch(e) { showToast('저장 실패', 'error'); }
+  };
+
+  // ── Card Style ──
+  async function loadStyle() {
+    try {
+      const r = await (await fetch(`${API}/font`)).json();
+      const s = r.cardStyle || 'A';
+      document.querySelectorAll('#styleCards .font-card').forEach(c => {
+        c.classList.toggle('active', c.dataset.style === s);
+      });
+    } catch (_) {}
+  }
+
+  window.pickStyle = async (style, el) => {
+    document.querySelectorAll('#styleCards .font-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    try {
+      await fetch(`${API}/font`, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ cardStyle: style })
+      });
+      showToast('스타일 ' + style + ' 적용됨 · ↻ 버튼으로 반영', 'success');
+    } catch(e) { showToast('저장 실패', 'error'); }
+  };
+
+  window.showPreview = (style) => {
+    const box = document.getElementById('previewBox');
+    const samples = {
+      A: `<div style="border-radius:14px;padding:14px;background:linear-gradient(135deg,#a8edcf,#7dddb5);margin-bottom:8px">
+            <div style="color:#fff;font-weight:700;font-size:15px;text-shadow:-1px -1px 0 rgba(0,0,0,.4),1px 1px 0 rgba(0,0,0,.4)">QA 리뷰 완료하기</div>
+            <div style="color:rgba(255,255,255,.8);font-size:12px;margin-top:4px">4/10 (목)</div>
+          </div>
+          <div style="border-radius:14px;padding:14px;background:linear-gradient(135deg,#f7b8c8,#f09aae)">
+            <div style="color:#fff;font-weight:700;font-size:15px;text-shadow:-1px -1px 0 rgba(0,0,0,.4),1px 1px 0 rgba(0,0,0,.4)">데이터 패치 요청</div>
+            <div style="color:rgba(255,255,255,.8);font-size:12px;margin-top:4px">4/12 (토)</div>
+          </div>`,
+      C: `<div style="border-radius:14px;padding:14px;background:#d4f0e7;margin-bottom:8px">
+            <div style="color:#2d3436;font-weight:700;font-size:15px">QA 리뷰 완료하기</div>
+            <div style="color:#636e72;font-size:12px;margin-top:4px">4/10 (목)</div>
+          </div>
+          <div style="border-radius:14px;padding:14px;background:#fce4ec">
+            <div style="color:#2d3436;font-weight:700;font-size:15px">데이터 패치 요청</div>
+            <div style="color:#636e72;font-size:12px;margin-top:4px">4/12 (토)</div>
+          </div>`,
+      D: `<div style="border-radius:14px;padding:14px;background:linear-gradient(135deg,#a8edcf,#7dddb5);margin-bottom:8px">
+            <div style="color:#1a5c3a;font-weight:700;font-size:15px">QA 리뷰 완료하기</div>
+            <div style="color:#2d6b4a;font-size:12px;margin-top:4px">4/10 (목)</div>
+          </div>
+          <div style="border-radius:14px;padding:14px;background:linear-gradient(135deg,#f7b8c8,#f09aae)">
+            <div style="color:#7a1e3a;font-weight:700;font-size:15px">데이터 패치 요청</div>
+            <div style="color:#8a3050;font-size:12px;margin-top:4px">4/12 (토)</div>
+          </div>`,
+    };
+    box.innerHTML = '<div style="font-weight:700;margin-bottom:10px;font-size:14px">스타일 ' + style + ' 미리보기</div>' + (samples[style]||'');
+    document.getElementById('previewOverlay').style.display = 'flex';
+  };
+
+  loadAI();
+  loadHotkey();
+  loadFont();
+  loadStyle();
+})();
+</script>
+</body>
+</html>

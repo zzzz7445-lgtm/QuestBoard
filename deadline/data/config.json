@@ -1,0 +1,18 @@
+{
+  "slack": {
+    "botToken": "",
+    "appToken": ""
+  },
+  "ai": {
+    "provider": "gemini",
+    "gptKey": "",
+    "geminiKey": "AIzaSyCQuag39XoEmRNt6kxZfjreU7GJOQLoy1Q",
+    "claudeKey": ""
+  },
+  "hotkey": {
+    "mod": "Ctrl+Shift",
+    "key": "Q"
+  },
+  "font": "Ongleaf",
+  "cardStyle": "C"
+}

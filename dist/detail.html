@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일정 상세 — Quest Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&family=Gaegu:wght@400;700&family=Nanum+Gothic:wght@400;700&family=Gothic+A1:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: 'EndingCredit'; src: url('/fonts/엔딩크레딧.ttf'); }
+@font-face { font-family: 'Cinema'; src: url('/fonts/시네마.ttf'); }
+@font-face { font-family: 'Ongleaf'; src: url('/fonts/온글잎.ttf'); }
+</style>
+<style id="fontOverride"></style>
+<style id="zoomOverride"></style>
+<script>fetch('/api/font').then(r=>r.json()).then(f=>{
+  if(f.font)document.getElementById('fontOverride').textContent='*:not(svg):not(path){font-family:"'+f.font+'",sans-serif!important}';
+  if(f.cardStyle)document.body.classList.add('style-'+f.cardStyle);
+}).catch(()=>{})</script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root { --bg:#e8f4f2; --surface:#fff; --border:#d4e6e1; --text:#2d3436; --text2:#636e72; --text3:#b2bec3; --accent:#6cc4a1; --font:'Jua',sans-serif; }
+body { font-family:var(--font); background:var(--bg); color:var(--text); padding:16px; }
+
+.header { display:flex; align-items:center; gap:8px; margin-bottom:16px; }
+.header h2 { flex:1; font-size:18px; }
+.close-btn {
+  width:28px; height:28px; border-radius:8px; border:1.5px solid var(--border);
+  background:var(--surface); cursor:pointer; display:flex; align-items:center; justify-content:center;
+  font-size:14px; color:var(--text2);
+}
+
+.field { margin-bottom:12px; }
+.field-label { font-size:11px; color:var(--text2); font-weight:700; margin-bottom:4px; }
+.field-value {
+  padding:8px 10px; background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; font-size:13px; min-height:28px;
+}
+.field-input {
+  width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:10px;
+  font-size:13px; font-family:var(--font); outline:none; background:var(--surface);
+}
+.field-input:focus { border-color:var(--accent); }
+textarea.field-input { min-height:60px; resize:vertical; }
+
+.tags { display:flex; gap:4px; flex-wrap:wrap; }
+.tag {
+  padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700;
+}
+.tag.status { background:#d4f0e7; color:#4a9e7e; }
+.tag.priority-high { background:#fce4ec; color:#e8729a; }
+.tag.priority-urgent { background:#fdd; color:#e05555; }
+
+.raw-box {
+  padding:8px 10px; background:#fffdf0; border:1px solid #f0e6c0;
+  border-radius:10px; font-size:12px; line-height:1.6; color:var(--text);
+  max-height:150px; overflow-y:auto; white-space:pre-wrap; word-break:break-word;
+}
+
+.thread { margin-top:16px; }
+.thread-title { font-size:13px; font-weight:700; color:var(--text2); margin-bottom:8px; }
+.thread-list { display:flex; flex-direction:column; gap:6px; }
+.thread-item {
+  padding:10px 12px; background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; font-size:13px; line-height:1.6;
+}
+.thread-text { white-space:pre-wrap; word-break:break-word; }
+.thread-item .time { font-size:10px; color:var(--text3); margin-top:4px; border-top:1px dashed var(--border); padding-top:4px; }
+.thread-add { margin-top:8px; }
+
+.actions { display:flex; gap:6px; margin-top:16px; }
+.btn {
+  padding:8px 16px; border-radius:10px; border:none; font-family:var(--font);
+  font-size:13px; font-weight:700; cursor:pointer;
+}
+.btn-save { background:var(--accent); color:#fff; }
+.btn-done { background:#d4f0e7; color:#4a9e7e; }
+.btn-del { background:#fce4ec; color:#e05555; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h2 id="detailTitle">일정 상세</h2>
+  <button class="close-btn" onclick="tryClose()">✕</button>
+</div>
+<script>function tryClose(){if(window.chrome&&window.chrome.webview)window.chrome.webview.postMessage('close');else window.close();}</script>
+
+<div id="content">로딩 중...</div>
+
+<script>
+const API = '/api';
+const itemId = new URLSearchParams(location.search).get('id');
+
+async function load() {
+  if (!itemId) return;
+  const item = await (await fetch(API + '/items')).json().then(list => list.find(i => i.id == itemId));
+  if (!item) { document.getElementById('content').textContent = '일정을 찾을 수 없습니다'; return; }
+
+  const notes = JSON.parse(item.note || '[]');
+  const date = item.confirmed_date || item.suggested_date || '';
+  const statusMap = {pending:'대기',registered:'등록',done:'완료'};
+
+  document.getElementById('detailTitle').textContent = item.title || '(제목 없음)';
+
+  let html = '';
+
+  // 상태 + 중요도
+  html += '<div class="tags" style="margin-bottom:12px">';
+  html += '<span class="tag status">' + (statusMap[item.status]||item.status) + '</span>';
+  if (item.priority === 'urgent') html += '<span class="tag priority-urgent">긴급</span>';
+  else if (item.priority === 'high') html += '<span class="tag priority-high">높음</span>';
+  html += '</div>';
+
+  // 제목 편집
+  html += '<div class="field"><div class="field-label">제목</div>';
+  html += '<input class="field-input" id="editTitle" value="' + esc(item.title||'') + '"></div>';
+
+  // 날짜
+  html += '<div class="field"><div class="field-label">날짜</div>';
+  html += '<input class="field-input" id="editDate" type="date" value="' + (date||'') + '"></div>';
+
+  // 중요도
+  html += '<div class="field"><div class="field-label">중요도</div>';
+  html += '<select class="field-input" id="editPriority">';
+  ['normal','high','urgent','low'].forEach(p => {
+    const labels = {normal:'보통',high:'높음',urgent:'긴급',low:'낮음'};
+    html += '<option value="'+p+'"'+(item.priority===p?' selected':'')+'>'+labels[p]+'</option>';
+  });
+  html += '</select></div>';
+
+  // 원문 (접기/펼치기)
+  if (item.raw_text) {
+    html += '<div class="field">';
+    html += '<div class="field-label" style="cursor:pointer" onclick="document.getElementById(\'rawToggle\').style.display=document.getElementById(\'rawToggle\').style.display===\'none\'?\'block\':\'none\'">슬랙 원문 <span style="font-size:10px;color:var(--accent)">▾ 클릭하여 펼치기</span></div>';
+    html += '<div id="rawToggle" class="raw-box" style="display:none">' + esc(item.raw_text) + '</div></div>';
+  }
+
+  // 쓰레드 (메모/코멘트)
+  html += '<div class="thread"><div class="thread-title">메모 / 코멘트</div>';
+  html += '<div class="thread-list" id="threadList">';
+  if (notes.length) {
+    notes.forEach((n,i) => {
+      html += '<div class="thread-item"><div class="thread-text">' + esc(n.text).replace(/\n/g,'<br>') + '</div><div class="time">' + (n.time||'') + '</div></div>';
+    });
+  } else {
+    html += '<div style="color:var(--text3);font-size:12px;padding:8px">아직 메모가 없습니다</div>';
+  }
+  html += '</div>';
+  html += '<div class="thread-add"><textarea id="newNote" placeholder="메모를 입력하세요..." style="width:100%;min-height:120px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:12px;resize:vertical;outline:none"></textarea>';
+  html += '<button onclick="addNote()" style="margin-top:6px;padding:6px 16px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer">추가</button></div></div>';
+
+  // 버튼
+  html += '<div class="actions">';
+  html += '<button class="btn btn-save" onclick="saveItem()">저장</button>';
+  if (item.status !== 'done') html += '<button class="btn btn-done" onclick="doneItem()">완료</button>';
+  html += '<button class="btn btn-del" onclick="delItem()">삭제</button>';
+  html += '</div>';
+
+  document.getElementById('content').innerHTML = html;
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+
+async function saveItem() {
+  const title = document.getElementById('editTitle').value.trim();
+  const date = document.getElementById('editDate').value;
+  const priority = document.getElementById('editPriority').value;
+  const data = { title: title||null, priority: priority||null };
+  if (date) data.confirmed_date = date;
+  await fetch(API+'/items/'+itemId, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  notifyMain();
+  load();
+}
+
+async function addNote() {
+  const text = document.getElementById('newNote').value.trim();
+  if (!text) return;
+  const item = await (await fetch(API+'/items')).json().then(list => list.find(i => i.id == itemId));
+  const notes = JSON.parse(item.note || '[]');
+  const now = new Date();
+  notes.push({ text, time: now.getMonth()+1+'/'+now.getDate()+' '+now.getHours()+':'+String(now.getMinutes()).padStart(2,'0') });
+  await fetch(API+'/items/'+itemId, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({note:JSON.stringify(notes)})});
+  document.getElementById('newNote').value = '';
+  load();
+}
+
+async function doneItem() {
+  await fetch(API+'/items/'+itemId, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status:'done'})});
+  notifyMain();
+  tryClose();
+}
+
+async function delItem() {
+  if (!confirm('삭제하시겠습니까?')) return;
+  await fetch(API+'/items/'+itemId, {method:'DELETE'});
+  notifyMain();
+  tryClose();
+}
+
+function notifyMain() {
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('refresh');
+}
+
+load();
+</script>
+</body>
+</html>
